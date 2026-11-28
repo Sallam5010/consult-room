@@ -5,6 +5,7 @@
 //   FAKE:<speaker>:write=<path>   in build mode, create that file (once)
 //   FAKE:<speaker>:slow           take 30 seconds (to test Stop)
 //   FAKE:nodetails                never settle the details before a build
+//   FAKE:flags                    say whether it was started locked down (--restricted) or open
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -41,6 +42,7 @@ if (prompt.includes("must settle the details")) {
   else if (hasList) reply = "That list stands.\nAGREED";
   else reply = `Agreed details\n- fake-list from ${speaker}: files a.txt and b.txt, function makeThing`;
 }
+if (prompt.includes("FAKE:flags")) reply = `${speaker} ran ${args.includes("--restricted") ? "locked down" : "open"}.`;
 const [first, rest] = [reply.slice(0, 6), reply.slice(6)];
 
 if (speaker === "claude") {

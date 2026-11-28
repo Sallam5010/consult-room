@@ -2,6 +2,7 @@
 rooms/
 worktrees/
 config.local.json
+config.local.json.*.tmp
 
 # Written by the app when it starts.
 agy-safe-settings.json

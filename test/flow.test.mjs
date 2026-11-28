@@ -1,10 +1,10 @@
 // Whole talks and builds, run through the real server and real git, with a stand-in script in place of the two
 // assistants (test/fake-agent.mjs). Nothing here reaches a model. Run: node --test "test/*.test.mjs"
-import { temp } from "./setup.mjs";
+import { SETTINGS, temp } from "./setup.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -44,7 +44,10 @@ before(async () => {
   writeFileSync(join(repo, "README.md"), "a project\n");
   git("add", "-A");
   git("-c", "user.name=test", "-c", "user.email=test@localhost", "commit", "-q", "-m", "start");
-  const env = { ...process.env, PORT: String(PORT), CONSULT_ROOMS: temp("rooms"), CONSULT_WORKTREES: worktrees, CONSULT_AGENT_SCRIPT: join(HERE, "fake-agent.mjs") };
+  // Its own settings file: one check here saves settings, and the other check files must not see that.
+  const settings = join(temp("flow-settings"), "settings.json");
+  copyFileSync(SETTINGS, settings);
+  const env = { ...process.env, PORT: String(PORT), CONSULT_ROOMS: temp("rooms"), CONSULT_WORKTREES: worktrees, CONSULT_AGENT_SCRIPT: join(HERE, "fake-agent.mjs"), CONSULT_CONFIG: settings };
   server = spawn(process.execPath, [join(HERE, "..", "server.mjs")], { env, stdio: ["ignore", "pipe", "inherit"] });
   await new Promise((ok, reject) => {
     server.stdout.on("data", (d) => String(d).includes("consult room on") && ok());
@@ -75,6 +78,44 @@ test("a talk alternates, starting with the chosen side, and stops as soon as bot
   const set = (await call(`/api/rooms/${id}/settings`, { claudeModel: "claude-haiku-5-5", claudeEffort: "low", agyModel: "fake-big" })).data;
   assert.deepEqual([set.claudeModel, set.claudeEffort, set.agyModel], ["claude-haiku-5-5", "low", "fake-big"]);
   assert.equal((await call(`/api/rooms/${id}/settings`, { agyModel: "--dangerous" })).data.agyModel, "");
+});
+
+test("the lock-down switch in Settings reaches Claude's very next turn, with no restart", async () => {
+  const save = (body) => fetch(`${BASE}/api/settings`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify(body) });
+  const said = async (id) => (await settle(id)).messages.at(-1).text;
+  const id = await newRoom("Flags", "Say how you were started. FAKE:flags");
+  await call(`/api/rooms/${id}/run`, { rounds: 1 });
+  assert.equal(await said(id), "claude ran locked down.");
+
+  assert.equal((await save({ claudeRestricted: false })).status, 200);
+  await call(`/api/rooms/${id}/messages`, { text: "Again." });
+  await call(`/api/rooms/${id}/run`, { rounds: 1 });
+  assert.equal(await said(id), "antigravity ran open."); // Antigravity never gets Claude's flag
+  await call(`/api/rooms/${id}/run`, { rounds: 1 });
+  assert.equal(await said(id), "claude ran open.");
+
+  assert.equal((await save({ claudeRestricted: true })).status, 200);
+  await call(`/api/rooms/${id}/run`, { rounds: 2 });
+  assert.equal((await settle(id)).messages.at(-1).text, "claude ran locked down.");
+});
+
+test("a talk under way stops before its next turn when its folder is made private", async () => {
+  const save = (body) => fetch(`${BASE}/api/settings`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify(body) });
+  const { blockedFolders } = (await call("/api/settings")).data;
+  const id = await newRoom("Closing", "Keep talking. Never agree.");
+  await call(`/api/rooms/${id}/run`, { rounds: 12 });
+  assert.equal((await save({ blockedFolders: [...blockedFolders, repo] })).status, 200);
+  try {
+    const room = await settle(id);
+    assert.match(room.messages.at(-1).text, /private/);
+    assert.equal(room.messages.at(-1).from, "system");
+    assert.ok(room.messages.length < 12, `stopped early, after ${room.messages.length - 1} turn(s)`);
+    assert.equal((await call(`/api/rooms/${id}/run`, { rounds: 2 })).status, 400); // and it can't be started again
+  } finally {
+    assert.equal((await save({ blockedFolders })).status, 200);
+  }
+  assert.equal((await call(`/api/rooms/${id}/run`, { rounds: 1 })).status, 202); // open again once it is taken off the list
+  await settle(id);
 });
 
 test("Stop ends a turn that is under way: nothing is said, and the room is free again", async () => {

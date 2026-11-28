@@ -33,6 +33,7 @@
     <div class="side-tools">
       <button id="theme" class="link" type="button">Dark theme</button>
       <button id="keys" class="link" type="button">Shortcuts</button>
+      <button id="settings" class="link" type="button">Settings</button>
     </div>
     <p class="fine">Runs on this PC only. What you write in a task is sent to Anthropic and Google, so never put patient or other personal data, passwords or keys in one.</p>
   </footer>
@@ -183,6 +184,28 @@
     <button type="button" class="btn" id="confirm-cancel" data-close>Cancel</button>
     <button type="button" class="btn solid" id="confirm-ok"></button>
   </div>
+</dialog>
+
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <form id="settings-form">
+    <h2 id="settings-title">Settings</h2>
+    <label>Private folders <textarea name="blockedFolders" rows="3" placeholder="D:\clients\records" spellcheck="false" aria-describedby="hint-folders"></textarea></label>
+    <p id="hint-folders" class="hint under">One full folder path per line. A room can't be opened on these folders, on anything inside them, or on a folder that contains them.</p>
+    <label>Private names <textarea name="blockedNames" rows="2" placeholder="secret-keys" spellcheck="false" aria-describedby="hint-names"></textarea></label>
+    <p id="hint-names" class="hint under">One per line. Any folder with this text in its path is refused.</p>
+    <label class="check"><input type="checkbox" name="claudeRestricted" aria-describedby="hint-locked"> Keep Claude locked down</label>
+    <p id="hint-locked" class="hint under">On: Claude ignores the Claude settings on this PC and in the project, and stays inside the project folder. Off: Claude runs with your usual setup, and with whatever the project sets up for it.</p>
+    <label>Claude program <input name="claudePath" placeholder="Found automatically" autocomplete="off" spellcheck="false" aria-describedby="found-claude"></label>
+    <p id="found-claude" class="hint under found claude"></p>
+    <label>Antigravity program <input name="agyPath" placeholder="Found automatically" autocomplete="off" spellcheck="false" aria-describedby="found-antigravity"></label>
+    <p id="found-antigravity" class="hint under found antigravity"></p>
+    <p class="hint">Leave a program empty to have it found for you. Kept on this PC in <span id="settings-file" class="path"></span></p>
+    <p id="settings-error" class="error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn solid">Save settings</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="keys-dialog" aria-labelledby="keys-title">

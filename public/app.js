@@ -1,5 +1,6 @@
 // Consult Room page: the room list, the open room, live updates, and everything the owner can press.
 import { NAMES, createLog, showBuild } from "./room.js";
+import { openSettings } from "./settings.js";
 import { $, api, applyTheme, attempt, confirmDialog, h, toast, toggleTheme } from "./ui.js";
 
 const FOLDER_KEY = "consult-room-folder";
@@ -261,7 +262,7 @@ const modelsReady = api("/api/models")
 api("/api/health")
   .then(({ tools = {} }) => {
     for (const [who, ok] of Object.entries(tools)) {
-      if (!ok) toast(`${NAMES[who]} wasn't found on this PC. Install it, or set its path in config.local.json (the README says how), then start the Consult Room again.`, "error");
+      if (!ok) toast(`${NAMES[who]} wasn't found on this PC. Install it and start the Consult Room again, or say where it is in Settings.`, "error");
     }
   })
   .catch(() => {}); // a server that isn't answering is reported by the room list
@@ -306,6 +307,7 @@ $("#confirm-ok").addEventListener("click", () => $("#confirm").close("ok"));
 $("#skip").addEventListener("click", () => (state.id ? $("#say") : $("#empty-new")).focus());
 $("#theme").addEventListener("click", toggleTheme);
 $("#keys").addEventListener("click", () => $("#keys-dialog").showModal());
+$("#settings").addEventListener("click", () => attempt(openSettings));
 $("#search").addEventListener("input", () => loadRoomsSoon(200));
 
 function stepRoom(by) {

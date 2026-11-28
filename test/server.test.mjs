@@ -1,10 +1,10 @@
 // Starts the real server on a spare port with a throwaway rooms folder and drives the HTTP API.
 // No assistant is ever asked here. Run: node --test "test/*.test.mjs"
-import { VAULT } from "./setup.mjs";
+import { BLOCKED_NAME, BLOCKED_PAIR, OPEN, SETTINGS, VAULT, temp } from "./setup.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -15,7 +15,10 @@ const PORT = 4600 + Math.floor(Math.random() * 300);
 const BASE = `http://127.0.0.1:${PORT}`;
 const rooms = mkdtempSync(join(tmpdir(), "consult-server-"));
 // PATH holds only Node's own folder: the server must start, and everything here must work, with neither assistant installed.
-const env = { ...process.env, PORT: String(PORT), CONSULT_ROOMS: rooms, PATH: dirname(process.execPath) };
+// Its own settings file too: one check here saves settings, and the other check files must not see that.
+const settingsFile = join(temp("server-settings"), "settings.json");
+copyFileSync(SETTINGS, settingsFile);
+const env = { ...process.env, PORT: String(PORT), CONSULT_ROOMS: rooms, PATH: dirname(process.execPath), CONSULT_CONFIG: settingsFile };
 delete env.Path;
 let server;
 
@@ -111,6 +114,80 @@ test("the folder is checked again before every talk and build, not only when the
   assert.match((await call(`/api/rooms/${OLD_GONE}/run`, {})).data.error, /doesn't exist/);
   assert.deepEqual((await call("/api/health")).data.running, []);
   assert.deepEqual((await call(`/api/rooms/${OLD_PRIVATE}`)).data.messages, []); // the old room can still be opened and read
+});
+
+test("settings: read by the page, saved only from the page, checked before anything is written, in force at once", async () => {
+  const page = { origin: BASE };
+  const onDisk = () => JSON.parse(readFileSync(settingsFile, "utf8"));
+  const start = onDisk();
+
+  const shown = (await call("/api/settings")).data;
+  assert.deepEqual(shown.blockedFolders, [VAULT]);
+  assert.deepEqual(shown.blockedNames, [BLOCKED_NAME, BLOCKED_PAIR]);
+  assert.equal(shown.claudeRestricted, true);
+  assert.equal(shown.file, settingsFile);
+  assert.equal(shown.tools.claude.ok, false);
+  assert.match(shown.tools.claude.error, /isn't installed/);
+
+  // Only the app's own page may save: a caller with no Origin (a script, a command line) or another site's is refused.
+  const emptied = { blockedFolders: [], blockedNames: [], claudeRestricted: false };
+  assert.equal((await call("/api/settings", emptied)).status, 403);
+  assert.equal((await call("/api/settings", emptied, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await call("/api/settings", emptied, { origin: "null" })).status, 403);
+  assert.deepEqual(onDisk(), start);
+
+  // A save that can't be understood changes nothing, on disk or in force.
+  for (const [bad, why] of [
+    [{ blockedFolders: ["backups"] }, /Private folders must be/],
+    [{ blockedFolders: [OPEN], blockedFolder: [] }, /is not a setting/],
+    [{ claudeRestricted: "no" }, /must be on or off/],
+    [{ claudePath: join(OPEN, "no-such-claude.exe") }, /Claude isn't at/],
+    [{ agyPath: "agy.exe" }, /Antigravity program must be the program's full path/],
+  ]) {
+    const refused = await call("/api/settings", bad, page);
+    assert.equal(refused.status, 400, JSON.stringify(bad));
+    assert.match(refused.data.error, why);
+  }
+  assert.deepEqual(onDisk(), start);
+  assert.equal((await call("/api/rooms", { title: "x", task: "y", folder: OPEN })).status, 201); // still an ordinary folder
+
+  // A good save: only what was sent changes, it is on disk, and the folder is refused from that moment.
+  const saved = await call("/api/settings", { blockedFolders: [VAULT, `"${OPEN}"`, ""] }, page);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.data.blockedFolders, [VAULT, OPEN]);
+  assert.deepEqual(onDisk(), { ...start, claudePath: "", agyPath: "", claudeRestricted: true, blockedFolders: [VAULT, OPEN] });
+  assert.match((await call("/api/rooms", { title: "x", task: "y", folder: OPEN })).data.error, /private/);
+  assert.match((await call("/api/rooms", { title: "x", task: "y", folder: join(VAULT, "app") })).data.error, /private/);
+
+  // A save that changes nothing (an empty one included) stores nothing.
+  const before = readFileSync(settingsFile, "utf8");
+  assert.equal((await call("/api/settings", {}, page)).status, 200);
+  assert.equal(readFileSync(settingsFile, "utf8"), before);
+
+  // A private folder that isn't on the PC is still stored, and pointed out: it may be a spelling mistake.
+  const typo = join(OPEN, "not-here");
+  assert.deepEqual((await call("/api/settings", { blockedFolders: [VAULT, typo] }, page)).data.missingFolders, [typo]);
+
+  // A program path: tried before it is stored, found at once, and no bar to later saves if the program goes away.
+  const program = join(temp("server-program"), process.platform === "win32" ? "claude.exe" : "claude");
+  writeFileSync(program, "");
+  const pointed = await call("/api/settings", { claudePath: `"${program}"` }, page);
+  assert.deepEqual(pointed.data.tools.claude, { ok: true, path: program });
+  assert.equal((await call("/api/health")).data.tools.claude, true);
+  rmSync(program);
+  const later = await call("/api/settings", { blockedNames: [BLOCKED_NAME, BLOCKED_PAIR, "another"] }, page);
+  assert.equal(later.status, 200);
+  assert.equal(later.data.tools.claude.ok, false);
+  if (process.platform === "win32") {
+    const network = await call("/api/settings", { agyPath: "\\\\localhost\\c$\\Windows\\System32\\cmd.exe" }, page);
+    assert.equal(network.status, 400);
+  }
+
+  // Put back, for the checks that follow.
+  assert.equal((await call("/api/settings", { ...start, claudePath: "", agyPath: "", claudeRestricted: true }, page)).status, 200);
+  assert.deepEqual((await call("/api/health")).data.tools, { claude: false, antigravity: false });
+  assert.equal((await call("/api/rooms", { title: "x", task: "y", folder: OPEN })).status, 201);
+  assert.match((await call("/api/rooms", { title: "x", task: "y", folder: VAULT })).data.error, /private/);
 });
 
 test("room life: create, validate, message, rename, archive, search, export, delete", async () => {

@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { listAgyModels, toolStatus } from "./lib/agents.mjs";
-import { CONFIG_FILE, config } from "./lib/config.mjs";
+import { CONFIG_FILE, getConfig } from "./lib/config.mjs";
 import { createLive } from "./lib/live.mjs";
 import { ROOMS, ROOT } from "./lib/paths.mjs";
 import { createRouter } from "./lib/routes.mjs";
@@ -52,7 +52,8 @@ server.listen(PORT, "127.0.0.1", () => {
   for (const [speaker, tool] of Object.entries(toolStatus())) log(`${speaker}: ${tool.ok ? tool.path : tool.error}`);
   // Said every time, so a settings file that was misnamed (and so never read) shows up as "none".
   log(`settings: ${existsSync(CONFIG_FILE) ? CONFIG_FILE : "none (defaults)"}`);
-  log(`private: ${config.blockedFolders.length} folder(s), ${config.blockedNames.length} name(s); Claude locked down: ${config.claudeRestricted ? "yes" : "no"}`);
+  const settings = getConfig();
+  log(`private: ${settings.blockedFolders.length} folder(s), ${settings.blockedNames.length} name(s); Claude locked down: ${settings.claudeRestricted ? "yes" : "no"}`);
   listAgyModels(); // warm the model list (agy takes a few seconds)
 });
 

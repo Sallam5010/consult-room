@@ -261,7 +261,17 @@ dialog::backdrop { background: rgb(13 19 27 / 0.55); }
 dialog h2 { font-size: 24px; margin-bottom: 14px; }
 dialog form > label, .pair label { display: grid; gap: 4px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
 dialog input, dialog textarea, dialog select { font-weight: 400; background: var(--ground); width: 100%; }
-dialog input[type="radio"] { width: auto; accent-color: var(--ink); }
+dialog input[type="radio"], dialog input[type="checkbox"] { width: auto; accent-color: var(--ink); }
+dialog form > label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.hint.under { margin-top: -8px; }
+.found { padding-left: 9px; border-left: 3px solid var(--line); overflow-wrap: anywhere; }
+.found.claude { border-left-color: var(--claude-fill); }
+.found.antigravity { border-left-color: var(--agy-fill); }
+.found.missing { color: var(--danger); }
+.found:empty { display: none; }
+/* The Settings window is tall: in a short window it scrolls, and Save stays in view at the bottom. */
+#settings-form .dialog-actions { position: sticky; bottom: -22px; margin: 0 -24px -22px; padding: 12px 24px 22px; background: var(--surface); border-top: 1px solid var(--line); }
+.path { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .choice { display: flex; flex-wrap: wrap; gap: 6px 18px; border: none; padding: 0; margin: 0 0 12px; font-size: 14px; }
 .choice legend { float: left; margin-right: 6px; font-size: 13px; font-weight: 600; }

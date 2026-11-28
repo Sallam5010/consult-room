@@ -56,16 +56,27 @@ export function confirmDialog({ title, body, action, danger = false }) {
     $("#confirm-title").textContent = title;
     $("#confirm-body").textContent = body;
     const ok = $("#confirm-ok");
+    const cancel = $("#confirm-cancel");
     ok.textContent = action;
     ok.className = `btn ${danger ? "danger solid" : "solid"}`;
-    const done = () => {
-      dialog.removeEventListener("close", done);
-      resolve(dialog.returnValue === "ok");
+    // Answered the moment a button is pressed. The dialog's own "close" event (Escape lands there) can arrive a
+    // good while later, and whoever asked must not be left waiting on it.
+    const answer = (yes) => {
+      ok.removeEventListener("click", onOk);
+      cancel.removeEventListener("click", onCancel);
+      dialog.removeEventListener("close", onClose);
+      resolve(yes);
     };
+    const onOk = () => answer(true);
+    const onCancel = () => answer(false);
+    // A "close" that arrives while the dialog is showing belongs to an earlier question: it is not this one's answer.
+    const onClose = () => dialog.open || answer(dialog.returnValue === "ok");
     dialog.returnValue = "";
-    dialog.addEventListener("close", done);
+    ok.addEventListener("click", onOk);
+    cancel.addEventListener("click", onCancel);
+    dialog.addEventListener("close", onClose);
     dialog.showModal();
-    $("#confirm-cancel").focus(); // the safe choice has the focus
+    cancel.focus(); // the safe choice has the focus
   });
 }
 

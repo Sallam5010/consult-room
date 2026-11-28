@@ -1,6 +1,6 @@
 {
   "name": "consult-room",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "A local app where Claude Code and Antigravity talk a task through and build it together, on a copy you approve.",
   "type": "module",

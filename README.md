@@ -30,7 +30,7 @@ Open the `consult-room` folder and double-click **start.cmd**. The app opens in 
 
 To close it, double-click **stop.cmd**.
 
-If one of the two programs is missing, the app tells you which one when it opens.
+If one of the two programs is missing, the app tells you which one when it opens. You can say where it is under **Settings**, at the bottom of the room list.
 
 ### Step 3: Let them talk
 
@@ -71,24 +71,16 @@ The rest of this page is detail. You don't need it to get started.
 
 ## Settings
 
-The app works with no settings. To change something, copy `config.example.json` to `config.local.json` (git ignores it) and edit it:
+The app works with no settings. To change something, press **Settings** at the bottom of the room list. A save is used from the next turn; there is nothing to restart. A talk that is under way stops before its next turn if its folder has just been made private. A build that is already running finishes on its copy.
 
-```json
-{
-  "claudePath": "",
-  "agyPath": "",
-  "blockedFolders": ["D:/clients/records"],
-  "blockedNames": ["secret-keys"],
-  "claudeRestricted": true
-}
-```
+- **Private folders:** folders the assistants may never be pointed at, one full path per line, starting with the drive letter. Each one is refused however the path is written, and so is anything inside it, any folder that contains it (such as the drive it is on), and any shortcut folder that leads into it. The path has to be spelled right: the window tells you after a save if a folder you listed isn't on the PC.
+- **Private names:** one per line. Any folder with this text anywhere in its path is refused.
+- **Keep Claude locked down:** see [Safety](#safety). Leave it on unless you know why you are turning it off.
+- **Claude program, Antigravity program:** where each program is, if it isn't on `PATH`. Leave it empty to have it found for you; the line underneath shows the one in use. It must be the full path of the program itself (`.exe`) on one of the PC's own drives, not a `.cmd` wrapper and not a network path. The `CLAUDE_BIN` and `AGY_BIN` environment variables do the same and win over the window.
 
-- **`claudePath`, `agyPath`:** the full path of each program, if it isn't on `PATH`. Empty means "find it on PATH". It must be a full path to the program itself (`.exe`), not a `.cmd` wrapper. The `CLAUDE_BIN` and `AGY_BIN` environment variables do the same and win over the file.
-- **`blockedFolders`:** folders the assistants may never be pointed at. Each one is refused however the path is written, and so is anything inside it, any folder that contains it (such as the drive it is on), and any shortcut folder that leads into it.
-- **`blockedNames`:** any folder with this text anywhere in its path is refused.
-- **`claudeRestricted`:** see [Safety](#safety). Leave it `true` unless you know why you are turning it off.
+The window asks first when a save would loosen something: a folder or name taken off the private lists, the lock-down turned off, or a different program to run.
 
-In JSON a backslash is written twice (`"C:\\folder"`); forward slashes work too (`"C:/folder"`). If the file can't be understood the app refuses to start and says why, rather than run with nothing blocked. Restart the app after changing it.
+**Where they are kept:** in `config.local.json` in the app's folder, which git ignores. You can edit that file by hand instead (`config.example.json` shows the shape), then restart the app. In JSON a backslash is written twice (`"C:\\folder"`); forward slashes work too (`"C:/folder"`). If the file can't be understood the app refuses to start and says why, rather than run with nothing blocked.
 
 ## Talking, in detail
 
@@ -144,17 +136,17 @@ What the app does to keep a talk or a build from doing more than you asked:
 - **Building edits a copy:** only in Build mode, only in the room's git worktrees. Your folder changes only when you press **Merge**. If git has no name set on the PC, the merge is signed "Consult room".
 - **No commands:** Claude runs with its shell tools off, and Antigravity with session settings that refuse every command, whatever its own settings allow.
 - **No back door to commands:** after every turn the room looks at what changed. If either of them added or changed git or tool settings in the copy (`.git`, `.claude`, `.vscode`, `.husky`, `.gemini`, `.cursor`, `.mcp.json` and the like), the build stops there, before the next turn or any git step. Change those files yourself.
-- **Claude is locked down (`claudeRestricted`, on unless you turn it off):** Claude runs with `--restricted --strict-mcp-config`. In the words of its own help, that removes the tools that run commands or code and WebFetch, ignores user, project and local settings files, skips MCP servers, and confines the file tools to the working folder. So in a room Claude runs without the settings on your PC and without the project's own Claude settings, and whatever those would have switched on. Set it to `false` to run Claude with your usual setup; it then also loads whatever the project folder configures, so only do that for projects you trust. It needs a Claude Code version that has the `--restricted` flag.
-- **Blocked folders:** a room can't be made on one, and the check is repeated before every talk and build. See [Settings](#settings). Network paths are always refused.
+- **Claude is locked down ("Keep Claude locked down" in Settings, on unless you turn it off):** Claude runs with `--restricted --strict-mcp-config`. In the words of its own help, that removes the tools that run commands or code and WebFetch, ignores user, project and local settings files, skips MCP servers, and confines the file tools to the working folder. So in a room Claude runs without the settings on your PC and without the project's own Claude settings, and whatever those would have switched on. Turn it off to run Claude with your usual setup; it then also loads whatever the project folder configures, so only do that for projects you trust. It needs a Claude Code version that has the `--restricted` flag.
+- **Private folders:** a room can't be made on one, and the check is repeated before every talk, every turn of a talk, and every build. See [Settings](#settings). Network paths are always refused.
 - **The page can't be turned against you:** what the assistants write is shown as text, never run as HTML; only web links are clickable; the page loads nothing from any other site.
 
 What it does not do:
 
 - **It is not a sandbox.** "No commands" depends on the two programs honouring their own flags and settings. Treat a project you don't trust the way you would in either program alone.
 - **Whatever they read is sent to Anthropic and Google.** They can read the whole project folder. Never put patient or other personal data, passwords or keys in a task, and block the folders that hold them.
-- **Anything running on your PC as you can talk to the app.** There is no sign-in on the local port.
+- **Anything running on your PC as you can talk to the app.** There is no sign-in on the local port. A save in Settings is refused unless it comes from the app's own page, which stops other websites and plain scripts. It does not stop a program that fakes that: one running as you could do so, or edit the settings file itself. So could an assistant, if it has been given a tool that sends web requests with headers of its own choosing; the lock-down takes Claude's WebFetch tool and its MCP servers away, which is one more reason to leave it on.
 - **Antigravity's lock-down is narrower than Claude's.** It is told to refuse commands, but it still loads its own settings and rules.
-- **The blocked list guards the folder you pick, nothing more.** It stops a room being opened on a private folder. It does not fence the assistants in: Antigravity can read other folders on the PC, and so can Claude when `claudeRestricted` is off. A shortcut folder inside a project that leads to a private folder is not caught either.
+- **The private list guards the folder you pick, nothing more.** It stops a room being opened on a private folder. It does not fence the assistants in: Antigravity can read other folders on the PC, and so can Claude when its lock-down is off. A shortcut folder inside a project that leads to a private folder is not caught either.
 
 ## Known limits
 
@@ -166,10 +158,10 @@ What it does not do:
 ## Files
 
 - `server.mjs`: starts everything, and stops it cleanly. `consult.mjs`: the command-line door.
-- `lib/agents.mjs`: how each assistant is found and called, and the conversation rules. `lib/config.mjs`: the settings file. `lib/stream.mjs`: reading their replies as they are written.
+- `lib/agents.mjs`: how each assistant is found and called, and the conversation rules. `lib/config.mjs`: the settings. `lib/stream.mjs`: reading their replies as they are written.
 - `lib/build.mjs`: build mode. `lib/runner.mjs`: talks, builds, stop, recovery after a restart.
 - `lib/store.mjs`: rooms on disk. `lib/live.mjs`: live status and events. `lib/routes.mjs`, `lib/http.mjs`: the local API and the page's files.
-- `public/`: the page (`app.js`, `room.js`, `markdown.js`, `diff.js`, `ui.js`, `style.css`).
+- `public/`: the page (`app.js`, `room.js`, `settings.js`, `markdown.js`, `diff.js`, `ui.js`, `style.css`).
 - `rooms/<id>/`: each room's task (`meta.json`) and messages (`messages.jsonl`). Made on your PC, ignored by git.
 - `test/`: checks, with a stand-in script in place of the two assistants, so they reach no model. Run them with `npm test` or `node --test "test/*.test.mjs"`.
 

@@ -3,11 +3,11 @@ import { HOME, OPEN, VAULT } from "./setup.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { locateTool } from "../lib/agents.mjs";
-import { readConfig } from "../lib/config.mjs";
+import { getConfig, mergeSettings, readConfig, saveConfig } from "../lib/config.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WINDOWS = process.platform === "win32";
@@ -48,6 +48,55 @@ test("a settings file that can't be understood is refused, never read as 'nothin
   assert.throws(() => readConfig(file("[]")), /one \{ \.\.\. \} block/);
 });
 
+test("what is typed in the Settings window is tidied, checked, and laid over the settings in force", () => {
+  const before = getConfig();
+  // Quotes from "Copy as path", spaces, blank lines and repeats go; a setting that isn't sent keeps its value.
+  const next = mergeSettings({ blockedFolders: [`  "${OPEN}"  `, "", OPEN, VAULT], claudeRestricted: false });
+  assert.deepEqual(next.blockedFolders, [OPEN, VAULT]);
+  assert.equal(next.claudeRestricted, false);
+  assert.deepEqual(next.blockedNames, before.blockedNames); // not sent, so not emptied
+  assert.deepEqual(mergeSettings({}), before);
+  // Refused, in the window's own words.
+  assert.throws(() => mergeSettings({ blockedFolders: ["backups"] }), /^Error: Private folders must be full folder paths \(like D:\\clients\\records\), one per line\.$/);
+  assert.throws(() => mergeSettings({ claudePath: "tools\\claude.exe" }), /^Error: Claude program must be the program's full path \(like .*\), or left empty\.$/);
+  // Two pasted paths that ran together would be one entry that protects neither folder.
+  assert.throws(() => mergeSettings({ blockedFolders: [`"${OPEN}" "${VAULT}"`] }), /Private folders must be/);
+  assert.throws(() => mergeSettings({ blockedNames: ['keys"'] }), /Private names must be/);
+  if (WINDOWS) {
+    // No drive letter: "\folder" would follow whichever drive the app was started on, and a network path is never right.
+    assert.throws(() => mergeSettings({ blockedFolders: ["\\clients\\records"] }), /Private folders must be/);
+    assert.throws(() => mergeSettings({ blockedFolders: ["\\\\server\\share\\records"] }), /Private folders must be/);
+    assert.throws(() => mergeSettings({ agyPath: "\\\\server\\share\\agy.exe" }), /Antigravity program must be/);
+  }
+  assert.throws(() => mergeSettings({ blockedFolders: "C:/x" }), /Private folders must be/);
+  assert.throws(() => mergeSettings({ blockedFolder: [] }), /is not a setting/);
+  assert.throws(() => mergeSettings({ claudeRestricted: "false" }), /Keep Claude locked down must be on or off/);
+  assert.throws(() => mergeSettings(null), /one \{ \.\.\. \} block/);
+  assert.equal(getConfig(), before); // nothing above was put in force
+});
+
+test("a save is written whole, put in force, and read back the same after a restart", () => {
+  const before = getConfig();
+  const path = join(HOME, "saved.json");
+  try {
+    const next = mergeSettings({ blockedFolders: [VAULT, OPEN], blockedNames: [] });
+    assert.equal(saveConfig(next, path), getConfig());
+    assert.deepEqual(getConfig().blockedFolders, [VAULT, OPEN]);
+    assert.deepEqual(readConfig(path), getConfig()); // what the next start would load
+    assert.deepEqual(readdirSync(HOME).filter((name) => name.endsWith(".tmp")), []); // no spare file left behind
+    assert.throws(() => saveConfig({ ...next, blockedFolders: ["relative"] }, path), /full folder paths/);
+    assert.deepEqual(readConfig(path).blockedFolders, [VAULT, OPEN]); // a refused save leaves the file as it was
+    // A file that can't be written: said plainly, nothing put in force, no spare file left behind.
+    const inForce = getConfig();
+    const nowhere = join(HOME, "no-such-folder", "settings.json");
+    assert.throws(() => saveConfig(mergeSettings({ blockedNames: ["x"] }), nowhere), /settings couldn't be saved.*read-only\?/s);
+    assert.equal(getConfig(), inForce);
+    assert.deepEqual(readdirSync(HOME).filter((name) => name.endsWith(".tmp")), []);
+  } finally {
+    saveConfig(before, path);
+  }
+});
+
 test("the server won't start on a broken settings file", () => {
   const run = spawnSync(process.execPath, [join(ROOT, "server.mjs")], { env: { ...process.env, CONSULT_CONFIG: file("{ nope"), PORT: "1" }, encoding: "utf8", timeout: 20_000 });
   assert.notEqual(run.status, 0);
@@ -83,11 +132,12 @@ test("the two programs are found on PATH, or where the settings say", () => {
 });
 
 test("a missing program gets a plain reason that says what to do", () => {
-  assert.throws(() => locateTool("antigravity", { PATH: OPEN }, {}), /Antigravity isn't installed, or "agy" isn't on PATH.*"agyPath" in config\.local\.json/);
+  assert.throws(() => locateTool("antigravity", { PATH: OPEN }, {}), /Antigravity isn't installed, or "agy" isn't on PATH.*full path in Settings/);
   assert.throws(() => locateTool("antigravity", {}, {}), /isn't installed/);
-  assert.throws(() => locateTool("claude", { PATH: OPEN }, { claudePath: join(OPEN, "gone.exe") }), /Claude isn't at .*gone\.exe.*"claudePath"/);
+  assert.throws(() => locateTool("claude", { PATH: OPEN }, { claudePath: join(OPEN, "gone.exe") }), /Claude isn't at .*gone\.exe.*full path in Settings/);
   assert.throws(() => locateTool("claude", { PATH: OPEN, CLAUDE_BIN: join(OPEN, "gone.exe") }, {}), /full path in CLAUDE_BIN/);
   assert.throws(() => locateTool("claude", {}, { claudePath: OPEN }), /Claude isn't at/); // a folder is not a program
+  if (WINDOWS) assert.throws(() => locateTool("claude", { CLAUDE_BIN: "\\\\localhost\\c$\\Windows\\System32\\cmd.exe" }, {}), /Claude isn't at/); // nor is a network path
 });
 
 test("only full paths count: a relative one would be looked up inside the project an assistant is started in", () => {
