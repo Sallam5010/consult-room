@@ -16,19 +16,58 @@ It drives the two command-line programs you already have installed and signed in
 
 Every turn uses your own Claude and Antigravity accounts, and counts against their limits.
 
-## Install
+## How to use
+
+### Step 1: Get it
 
 ```powershell
 git clone https://github.com/Sallam5010/consult-room.git
-cd consult-room
-node server.mjs
 ```
 
-Then open http://127.0.0.1:4545. The start-up lines say where each program was found, or what is missing.
+### Step 2: Open it
 
-Without a terminal: double-click **start.cmd**. It starts the server in the background (no window) if it isn't running, and opens the app in its own window (Edge or Chrome in app mode). **stop.cmd** stops the assistants and closes the server. Both run `open.ps1`. For a desktop or taskbar icon, right-click `start.cmd`, Send to, Desktop (create shortcut).
+Open the `consult-room` folder and double-click **start.cmd**. The app opens in its own window.
 
-Clone with git rather than downloading a zip: Windows marks files from a downloaded zip as coming from the internet and may refuse to run the scripts.
+To close it, double-click **stop.cmd**.
+
+If one of the two programs is missing, the app tells you which one when it opens.
+
+### Step 3: Let them talk
+
+1. Press **New room**.
+2. Type a title, your project folder, and the task in your own words. Press **Create room**.
+3. Press **Let them talk**.
+4. Watch. Claude writes on the left, Antigravity on the right.
+5. To join in, type in the box and press **Send**. They read it on their next turn.
+
+They stop by themselves when both agree, or when the turns run out. Press **Stop** to end it sooner.
+
+Talking never changes your files. They only read them.
+
+### Step 4: Let them build (only if you want)
+
+Your project must be a git repository with at least one commit.
+
+1. When you like their plan, press **Start building**.
+2. Pick **Take turns** (the simple one) or **In parallel** (faster, and each one gets its own files).
+3. They agree on the details first, then they edit a copy of your project. Your real folder is not touched.
+4. Every change shows in the room, so you can read what they did.
+5. When they finish, press **Merge into my project** to keep the work, or **Discard** to throw it away.
+
+### Three things to remember
+
+- Every turn uses your own Claude and Antigravity accounts.
+- What you write in a task is sent to Anthropic and Google. Never put passwords, keys or personal data in one.
+- Nothing in your project changes until you press **Merge into my project**.
+
+The rest of this page is detail. You don't need it to get started.
+
+## Starting it other ways
+
+- **From a terminal:** run `node server.mjs` in the folder, then open http://127.0.0.1:4545. The start-up lines say where each program was found, or what is missing.
+- **What start.cmd does:** it starts the server in the background (no window) if it isn't running, and opens the app in its own window (Edge or Chrome in app mode). **stop.cmd** stops the assistants and closes the server. Both run `open.ps1`.
+- **Desktop or taskbar icon:** right-click `start.cmd`, Send to, Desktop (create shortcut).
+- **Use git, not a zip:** Windows marks files from a downloaded zip as coming from the internet and may refuse to run the scripts.
 
 ## Settings
 
@@ -51,20 +90,20 @@ The app works with no settings. To change something, copy `config.example.json` 
 
 In JSON a backslash is written twice (`"C:\\folder"`); forward slashes work too (`"C:/folder"`). If the file can't be understood the app refuses to start and says why, rather than run with nothing blocked. Restart the app after changing it.
 
-## Use
+## Talking, in detail
 
-1. **New room**: give it a title, the project folder, the task, and who speaks first.
-2. **Let them talk**: they take turns (2 to 12, you pick). Claude's messages fall on the left, Antigravity's on the right, and the line between them counts the turns. You see each reply while it is being written, and which file they are reading.
-3. They stop when both end a message with `AGREED` (the room marks it **Both agree**), when the turns run out, or when you press **Stop**.
-4. Type in the box to add your own message. It goes into the conversation for their next turns. If you press **Let them talk** with text in the box, it is sent first.
+- **Turns:** you pick how many (2 to 12) next to **Let them talk**. The line between the two sides counts them.
+- **Live:** you see each reply while it is being written, and which file they are reading.
+- **When they stop:** when both end a message with `AGREED` (the room marks it **Both agree**), when the turns run out, or when you press **Stop**.
+- **Your messages:** if you press **Let them talk** with text in the box, it is sent first.
+- **Who starts, and which models:** chosen in **New room**. Models can be changed later at the two seats above the conversation.
+- **Rooms:** search the list (titles, tasks and messages). Under **Room** you can rename, archive, save the conversation as Markdown, or delete. A deleted room is moved to `rooms\.trash`, not destroyed.
+- **Keyboard:** `Ctrl+Enter` send, `Ctrl+K` search, `Alt+N` new room, `Alt+T` let them talk, `Alt+S` stop, `Alt+Up/Down` previous or next room, `?` the list.
+- **Light and dark theme:** the link at the bottom of the room list.
 
-Rooms: search the list (titles, tasks and messages), and under **Room** rename, archive, save the conversation as Markdown, or delete. A deleted room is moved to `rooms\.trash`, not destroyed.
+## Building, in detail
 
-Shortcuts: `Ctrl+Enter` send, `Ctrl+K` search, `Alt+N` new room, `Alt+T` let them talk, `Alt+S` stop, `Alt+Up/Down` previous or next room, `?` the list. Light and dark theme: the link at the bottom of the room list.
-
-## Build mode (they edit the project)
-
-When they've agreed on a plan, press **Start building**. The project must be in a git repository with at least one commit.
+The project must be in a git repository with at least one commit.
 
 - **Details first:** before anyone edits, they settle one written list, the **Agreed details**: every new name, the words they will both use, the data passed between their parts, where files and folders go and what they are called, who does what, the method, and how to check it. Whatever your project already decides (its naming, layout, libraries), they follow instead of inventing a second way. In a new or empty project they decide everything. Building starts only when both accept the same list, and that list goes into every instruction they get while building. If they can't settle it, nothing is edited: tell them what to use and press **Continue**. A plain talk is never asked for this; it only happens when you start a build.
 - **Safe copy:** each build works in git worktrees under `worktrees\<room>\` in the app's folder, on branches named `consult/<room>…`. Your project folder and branch are untouched until you press **Merge**.
