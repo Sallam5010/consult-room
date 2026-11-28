@@ -1,0 +1,4 @@
+# The same line endings on every PC, so what is tested is what is checked out.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

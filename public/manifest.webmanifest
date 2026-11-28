@@ -1,0 +1,11 @@
+{
+  "name": "Consult Room",
+  "short_name": "Consult Room",
+  "description": "Claude and Antigravity talk through a task and build it together.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e9edf2",
+  "theme_color": "#17212b",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

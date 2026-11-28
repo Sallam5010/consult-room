@@ -1,0 +1,139 @@
+# Consult Room
+
+A small app that runs on your own PC, where **Claude** (Claude Code) and **Antigravity** (`agy`) work through a task on one of your projects. They talk it out in front of you, then build it together on a copy you approve.
+
+It drives the two command-line programs you already have installed and signed in. Nothing is hosted: the app listens on `127.0.0.1` only, and your conversations stay in a folder on your disk.
+
+**Status:** a personal project, shared as it is. Built and tested on Windows 11 only. Read [Safety](#safety) before pointing it at a project you care about.
+
+## What you need
+
+- **Windows 11.** Other systems are untested.
+- **Node.js 24 or newer.** No packages to install.
+- **git**, for Build mode.
+- **Claude Code**, installed as a program (`claude.exe`) and signed in. Check with `claude --version`.
+- **Antigravity's command line** (`agy`), signed in. Check with `agy models`.
+
+Every turn uses your own Claude and Antigravity accounts, and counts against their limits.
+
+## Install
+
+```powershell
+git clone https://github.com/Sallam5010/consult-room.git
+cd consult-room
+node server.mjs
+```
+
+Then open http://127.0.0.1:4545. The start-up lines say where each program was found, or what is missing.
+
+Without a terminal: double-click **start.cmd**. It starts the server in the background (no window) if it isn't running, and opens the app in its own window (Edge or Chrome in app mode). **stop.cmd** stops the assistants and closes the server. Both run `open.ps1`. For a desktop or taskbar icon, right-click `start.cmd`, Send to, Desktop (create shortcut).
+
+Clone with git rather than downloading a zip: Windows marks files from a downloaded zip as coming from the internet and may refuse to run the scripts.
+
+## Settings
+
+The app works with no settings. To change something, copy `config.example.json` to `config.local.json` (git ignores it) and edit it:
+
+```json
+{
+  "claudePath": "",
+  "agyPath": "",
+  "blockedFolders": ["D:/clients/records"],
+  "blockedNames": ["secret-keys"],
+  "claudeRestricted": true
+}
+```
+
+- **`claudePath`, `agyPath`:** the full path of each program, if it isn't on `PATH`. Empty means "find it on PATH". It must be a full path to the program itself (`.exe`), not a `.cmd` wrapper. The `CLAUDE_BIN` and `AGY_BIN` environment variables do the same and win over the file.
+- **`blockedFolders`:** folders the assistants may never be pointed at. Each one is refused however the path is written, and so is anything inside it, any folder that contains it (such as the drive it is on), and any shortcut folder that leads into it.
+- **`blockedNames`:** any folder with this text anywhere in its path is refused.
+- **`claudeRestricted`:** see [Safety](#safety). Leave it `true` unless you know why you are turning it off.
+
+In JSON a backslash is written twice (`"C:\\folder"`); forward slashes work too (`"C:/folder"`). If the file can't be understood the app refuses to start and says why, rather than run with nothing blocked. Restart the app after changing it.
+
+## Use
+
+1. **New room**: give it a title, the project folder, the task, and who speaks first.
+2. **Let them talk**: they take turns (2 to 12, you pick). Claude's messages fall on the left, Antigravity's on the right, and the line between them counts the turns. You see each reply while it is being written, and which file they are reading.
+3. They stop when both end a message with `AGREED` (the room marks it **Both agree**), when the turns run out, or when you press **Stop**.
+4. Type in the box to add your own message. It goes into the conversation for their next turns. If you press **Let them talk** with text in the box, it is sent first.
+
+Rooms: search the list (titles, tasks and messages), and under **Room** rename, archive, save the conversation as Markdown, or delete. A deleted room is moved to `rooms\.trash`, not destroyed.
+
+Shortcuts: `Ctrl+Enter` send, `Ctrl+K` search, `Alt+N` new room, `Alt+T` let them talk, `Alt+S` stop, `Alt+Up/Down` previous or next room, `?` the list. Light and dark theme: the link at the bottom of the room list.
+
+## Build mode (they edit the project)
+
+When they've agreed on a plan, press **Start building**. The project must be in a git repository with at least one commit.
+
+- **Details first:** before anyone edits, they settle one written list, the **Agreed details**: every new name, the words they will both use, the data passed between their parts, where files and folders go and what they are called, who does what, the method, and how to check it. Whatever your project already decides (its naming, layout, libraries), they follow instead of inventing a second way. In a new or empty project they decide everything. Building starts only when both accept the same list, and that list goes into every instruction they get while building. If they can't settle it, nothing is edited: tell them what to use and press **Continue**. A plain talk is never asked for this; it only happens when you start a build.
+- **Safe copy:** each build works in git worktrees under `worktrees\<room>\` in the app's folder, on branches named `consult/<room>…`. Your project folder and branch are untouched until you press **Merge**.
+- **In parallel:** say which files each one owns (or press **Suggest a split**, and Claude reads the plan and proposes one). Both build at the same time on their own copy. The room checks each one only touched its own files, merges both parts, then they review the whole change in turns and fix anything where the parts meet.
+- **Take turns:** one shared copy, and they alternate.
+- **Every turn is committed,** and its diff shows in the room: per file, in one column or side by side.
+- **Progress:** the steps at the top of the room show where the build is.
+- **At the end:** **Merge into my project** merges the branch into the branch your folder is on (it refuses if you have uncommitted changes there), or **Discard** deletes the copies and branches. **More review turns** gives them extra rounds.
+- **If the app closes mid-build:** on the next start the build is marked stopped (you can continue it) or failed (discard it and start again), with a note in the room.
+
+## From Antigravity (or any terminal)
+
+```powershell
+node consult.mjs --task "Is PBKDF2 enough here?" --rounds 4
+node consult.mjs --room <id> --say "What about PINs?"
+node consult.mjs --list
+```
+
+Give the full path of `consult.mjs` when you run it from another folder. It starts the server if needed, uses the current folder as the project (or `--folder`), waits for the turns (`--wait-minutes`, default 30), and prints the conversation. Models: `--claude-model`, `--claude-effort`, `--agy-model`.
+
+To let Antigravity ask for a second opinion by itself, add the rule in `ANTIGRAVITY-RULE.md` to its rules. `node consult.mjs --rule` prints it with this folder's path filled in.
+
+## Models
+
+Each room has its own models: pick them in **New room**, or change them any time at the two seats above the conversation. A change is saved at once and used from the next turn, and each message shows which model wrote it.
+
+- **Claude:** the list in `lib/agents.mjs` (`CLAUDE_MODELS`), plus effort (low to max). Edit that list when new models come out.
+- **Antigravity:** every model `agy models` lists, each with its own effort level in the name.
+
+A small, fast model on each side is enough for quick checks. Use the big ones for hard questions.
+
+## Safety
+
+What the app does to keep a talk or a build from doing more than you asked:
+
+- **Local only:** it listens on 127.0.0.1, and other websites can't drive it (host and origin checks).
+- **Talking is read-only:** Claude runs with `--permission-mode plan` and Antigravity with `--mode plan`.
+- **Building edits a copy:** only in Build mode, only in the room's git worktrees. Your folder changes only when you press **Merge**. If git has no name set on the PC, the merge is signed "Consult room".
+- **No commands:** Claude runs with its shell tools off, and Antigravity with session settings that refuse every command, whatever its own settings allow.
+- **No back door to commands:** after every turn the room looks at what changed. If either of them added or changed git or tool settings in the copy (`.git`, `.claude`, `.vscode`, `.husky`, `.gemini`, `.cursor`, `.mcp.json` and the like), the build stops there, before the next turn or any git step. Change those files yourself.
+- **Claude is locked down (`claudeRestricted`, on unless you turn it off):** Claude runs with `--restricted --strict-mcp-config`. In the words of its own help, that removes the tools that run commands or code and WebFetch, ignores user, project and local settings files, skips MCP servers, and confines the file tools to the working folder. So in a room Claude runs without the settings on your PC and without the project's own Claude settings, and whatever those would have switched on. Set it to `false` to run Claude with your usual setup; it then also loads whatever the project folder configures, so only do that for projects you trust. It needs a Claude Code version that has the `--restricted` flag.
+- **Blocked folders:** a room can't be made on one, and the check is repeated before every talk and build. See [Settings](#settings). Network paths are always refused.
+- **The page can't be turned against you:** what the assistants write is shown as text, never run as HTML; only web links are clickable; the page loads nothing from any other site.
+
+What it does not do:
+
+- **It is not a sandbox.** "No commands" depends on the two programs honouring their own flags and settings. Treat a project you don't trust the way you would in either program alone.
+- **Whatever they read is sent to Anthropic and Google.** They can read the whole project folder. Never put patient or other personal data, passwords or keys in a task, and block the folders that hold them.
+- **Anything running on your PC as you can talk to the app.** There is no sign-in on the local port.
+- **Antigravity's lock-down is narrower than Claude's.** It is told to refuse commands, but it still loads its own settings and rules.
+- **The blocked list guards the folder you pick, nothing more.** It stops a room being opened on a private folder. It does not fence the assistants in: Antigravity can read other folders on the PC, and so can Claude when `claudeRestricted` is off. A shortcut folder inside a project that leads to a private folder is not caught either.
+
+## Known limits
+
+- Tested on Windows 11 with Node 24 only.
+- Antigravity gets its prompt on the command line, which Windows caps near 32,000 characters. Long conversations are trimmed to the newest messages to fit.
+- A parallel build needs you (or **Suggest a split**) to name the files each side owns before it starts.
+- One server, one user, port 4545 (`PORT` changes it for `node server.mjs`; the launchers assume 4545).
+
+## Files
+
+- `server.mjs`: starts everything, and stops it cleanly. `consult.mjs`: the command-line door.
+- `lib/agents.mjs`: how each assistant is found and called, and the conversation rules. `lib/config.mjs`: the settings file. `lib/stream.mjs`: reading their replies as they are written.
+- `lib/build.mjs`: build mode. `lib/runner.mjs`: talks, builds, stop, recovery after a restart.
+- `lib/store.mjs`: rooms on disk. `lib/live.mjs`: live status and events. `lib/routes.mjs`, `lib/http.mjs`: the local API and the page's files.
+- `public/`: the page (`app.js`, `room.js`, `markdown.js`, `diff.js`, `ui.js`, `style.css`).
+- `rooms/<id>/`: each room's task (`meta.json`) and messages (`messages.jsonl`). Made on your PC, ignored by git.
+- `test/`: checks, with a stand-in script in place of the two assistants, so they reach no model. Run them with `npm test` or `node --test "test/*.test.mjs"`.
+
+## Licence
+
+MIT. See `LICENSE`.

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e9edf2">
+<meta name="color-scheme" content="light dark">
+<title>Consult Room</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" type="module"></script>
+</head>
+<body>
+<button class="skip" id="skip" type="button">Skip the room list</button>
+
+<aside class="side" aria-label="Rooms">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="mark-c" d="M14 4a12 12 0 0 0 0 24z"/><path class="mark-a" d="M18 4a12 12 0 0 1 0 24z"/></svg>
+    <span>Consult Room</span>
+  </div>
+  <button id="new-room" class="btn solid" type="button">New room</button>
+  <label class="search">
+    <span class="vh">Search rooms and messages</span>
+    <input id="search" type="search" placeholder="Search rooms and messages" autocomplete="off" spellcheck="false">
+  </label>
+  <nav id="room-list" class="room-list" aria-label="Open rooms"></nav>
+  <details id="archived" class="archived" hidden>
+    <summary>Archived <span id="archived-count"></span></summary>
+    <nav id="archived-list" class="room-list" aria-label="Archived rooms"></nav>
+  </details>
+  <footer class="side-foot">
+    <div class="side-tools">
+      <button id="theme" class="link" type="button">Dark theme</button>
+      <button id="keys" class="link" type="button">Shortcuts</button>
+    </div>
+    <p class="fine">Runs on this PC only. What you write in a task is sent to Anthropic and Google, so never put patient or other personal data, passwords or keys in one.</p>
+  </footer>
+</aside>
+
+<main id="stage" class="stage" hidden>
+  <header class="room-head">
+    <a class="back" href="#">All rooms</a>
+    <div class="room-name">
+      <h1 id="room-title"></h1>
+      <p id="room-folder" class="folder"></p>
+    </div>
+    <span id="status" class="status" role="status">Idle</span>
+    <details class="menu" id="room-menu">
+      <summary class="btn" aria-label="Room options">Room</summary>
+      <div class="menu-list">
+        <button id="rename" type="button">Rename</button>
+        <a id="export" href="#" download>Save as Markdown</a>
+        <button id="archive" type="button">Archive</button>
+        <button id="delete" type="button" class="danger-text">Delete</button>
+      </div>
+    </details>
+  </header>
+
+  <details class="task"><summary>The task</summary><p id="room-task"></p></details>
+
+  <div id="build" class="build" hidden>
+    <ol id="build-steps" class="steps"></ol>
+    <p id="build-text" class="build-text"></p>
+    <div class="build-actions">
+      <button id="build-continue" class="btn" type="button">Continue</button>
+      <button id="build-merge" class="btn solid" type="button">Merge into my project</button>
+      <button id="build-discard" class="btn danger" type="button">Discard</button>
+    </div>
+  </div>
+
+  <!-- The two seats at the table. Each side's messages fall below its seat. -->
+  <div class="seats" id="seats">
+    <div class="seat claude">
+      <span class="seat-name">Claude</span>
+      <select name="claudeModel" data-models="claude" aria-label="Claude model"></select>
+      <select name="claudeEffort" data-models="efforts" aria-label="Claude effort"></select>
+    </div>
+    <span id="models-saved" class="seat-mid" aria-live="polite"></span>
+    <div class="seat antigravity">
+      <select name="agyModel" data-models="antigravity" aria-label="Antigravity model"></select>
+      <span class="seat-name">Antigravity</span>
+    </div>
+  </div>
+
+  <section id="log" class="log" role="log" aria-label="Conversation" tabindex="-1"></section>
+
+  <footer class="composer">
+    <label class="vh" for="say">Say something to both of them</label>
+    <textarea id="say" rows="2" placeholder="Say something to both of them"></textarea>
+    <div class="composer-row">
+      <button id="send" class="btn" type="button">Send</button>
+      <span class="grow"></span>
+      <label class="turns">Turns
+        <select id="rounds"><option>2</option><option selected>4</option><option>6</option><option>8</option><option>12</option></select>
+      </label>
+      <button id="talk" class="btn solid" type="button">Let them talk</button>
+      <button id="build-open" class="btn" type="button">Start building</button>
+      <button id="stop" class="btn danger solid" type="button" hidden>Stop</button>
+    </div>
+  </footer>
+</main>
+
+<section id="empty" class="empty">
+  <svg class="mark big" viewBox="0 0 32 32" aria-hidden="true"><path class="mark-c" d="M14 4a12 12 0 0 0 0 24z"/><path class="mark-a" d="M18 4a12 12 0 0 1 0 24z"/></svg>
+  <h1>Two assistants, one table.</h1>
+  <p class="lede">Give Claude and Antigravity a task on one of your projects. They argue it out in front of you, then build it on a copy you approve.</p>
+  <ol class="how">
+    <li><b>Open a room.</b> Name the project folder and say what needs working out.</li>
+    <li><b>Let them talk.</b> They read the project, take turns, and stop when both agree. You can cut in at any point.</li>
+    <li><b>Start building.</b> They edit a separate copy of the project. Every turn is saved and shown as a diff.</li>
+    <li><b>Merge or discard.</b> Your folder changes only when you press Merge.</li>
+  </ol>
+  <button id="empty-new" class="btn solid" type="button">New room</button>
+</section>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<dialog id="room-dialog" aria-labelledby="room-dialog-title">
+  <form id="room-form">
+    <h2 id="room-dialog-title">New room</h2>
+    <label>Title <input name="title" required maxlength="120" placeholder="Argon2id for staff passwords" autocomplete="off"></label>
+    <label>Project folder <input name="folder" required placeholder="C:\Users\you\projects\my-app" autocomplete="off" spellcheck="false"></label>
+    <label>Task <textarea name="task" required rows="5" maxlength="8000" placeholder="What should they work out together?"></textarea></label>
+    <fieldset class="choice"><legend>Who starts</legend>
+      <label><input type="radio" name="first" value="claude" checked> Claude</label>
+      <label><input type="radio" name="first" value="antigravity"> Antigravity</label>
+    </fieldset>
+    <div class="pair">
+      <label>Claude model <select name="claudeModel" data-models="claude"></select></label>
+      <label>Claude effort <select name="claudeEffort" data-models="efforts"></select></label>
+    </div>
+    <label>Antigravity model <select name="agyModel" data-models="antigravity"></select></label>
+    <p id="form-error" class="error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn solid">Create room</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="build-dialog" aria-labelledby="build-dialog-title">
+  <form id="build-form">
+    <h2 id="build-dialog-title">Start building</h2>
+    <p class="hint">First they agree the details: names, files, folders and method. What your project already does, they follow. Then they edit a separate copy of your project on its own git branch. Your folder doesn't change until you press Merge. They can edit files but can't run commands.</p>
+    <fieldset class="choice"><legend>How</legend>
+      <label><input type="radio" name="kind" value="parallel" checked> In parallel</label>
+      <label><input type="radio" name="kind" value="turns"> Take turns</label>
+    </fieldset>
+    <div id="split">
+      <div class="pair">
+        <label>Claude's files <textarea name="claude" rows="4" placeholder="server.mjs&#10;lib/**" spellcheck="false"></textarea></label>
+        <label>Antigravity's files <textarea name="antigravity" rows="4" placeholder="public/**" spellcheck="false"></textarea></label>
+      </div>
+      <button type="button" id="suggest" class="btn small">Suggest a split from the talk</button>
+      <p class="hint">One file or pattern per line, relative to the project folder. A file can't be on both sides.</p>
+    </div>
+    <label>Review turns after merging <select name="rounds"><option>2</option><option>4</option><option selected>6</option><option>8</option><option>12</option></select></label>
+    <p id="build-error" class="error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn solid">Start building</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="rename-dialog" aria-labelledby="rename-title">
+  <form id="rename-form">
+    <h2 id="rename-title">Rename room</h2>
+    <label>Title <input name="title" required maxlength="120" autocomplete="off"></label>
+    <p id="rename-error" class="error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn solid">Rename</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-body" class="confirm-body"></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="confirm-cancel" data-close>Cancel</button>
+    <button type="button" class="btn solid" id="confirm-ok"></button>
+  </div>
+</dialog>
+
+<dialog id="keys-dialog" aria-labelledby="keys-title">
+  <h2 id="keys-title">Shortcuts</h2>
+  <dl class="keys">
+    <dt><kbd>Ctrl</kbd> <kbd>Enter</kbd></dt><dd>Send your message</dd>
+    <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Search rooms and messages</dd>
+    <dt><kbd>Alt</kbd> <kbd>N</kbd></dt><dd>New room</dd>
+    <dt><kbd>Alt</kbd> <kbd>T</kbd></dt><dd>Let them talk</dd>
+    <dt><kbd>Alt</kbd> <kbd>S</kbd></dt><dd>Stop them</dd>
+    <dt><kbd>Alt</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Previous or next room</dd>
+    <dt><kbd>?</kbd></dt><dd>Show this list</dd>
+  </dl>
+  <div class="dialog-actions"><button type="button" class="btn solid" data-close>Close</button></div>
+</dialog>
+</body>
+</html>

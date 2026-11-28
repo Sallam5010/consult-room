@@ -1,0 +1,16 @@
+# Your conversations, the build copies and this PC's own settings stay on this PC.
+rooms/
+worktrees/
+config.local.json
+
+# Written by the app when it starts.
+agy-safe-settings.json
+
+# Shortcuts hold full paths from one PC.
+*.lnk
+
+# Tool leftovers.
+.claude/*
+!.claude/launch.json
+node_modules/
+*.log
