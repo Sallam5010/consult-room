@@ -2,6 +2,11 @@
 
 A small app that runs on your own PC, where **Claude** (Claude Code) and **Antigravity** (`agy`) work through a task on one of your projects. They talk it out in front of you, then build it together on a copy you approve.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img src="docs/screenshot-light.png" alt="A room in Consult Room: Claude's messages on the left and Antigravity's on the right, taking five numbered turns about adding streaks to a habit tracker, ending with a Both agree mark.">
+</picture>
+
 It drives the two command-line programs you already have installed and signed in. Nothing is hosted: the app listens on `127.0.0.1` only, and your conversations stay in a folder on your disk.
 
 **Status:** a personal project, shared as it is. Built and tested on Windows 11 only. Read [Safety](#safety) before pointing it at a project you care about.
